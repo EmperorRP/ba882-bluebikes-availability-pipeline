@@ -19,3 +19,4 @@ service-account*.json
 /dbt/profiles.yml
 
 /dbt/.user.yml
+.pytest_cache/

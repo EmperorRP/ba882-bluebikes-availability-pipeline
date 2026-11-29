@@ -13,7 +13,7 @@ GBFS station information/status, historical trips, and weather feed immutable ra
 - `warehouse/`: BigQuery schemas and loading contracts.
 - `dbt/`: transformations, tests, and lineage.
 - `ml/`: training, evaluation, and serving.
-- `app/`: station availability interface.
+- `app/`: Dockcast, the station availability interface (Streamlit, runs locally; see [app/README.md](app/README.md)).
 - `infra/`: repeatable resource configuration.
 - `tests/`: focused component and integration checks as implementation grows.
 - [`docs/`](docs/README.md): documentation organized by dbt, pipeline, ingestion, and architecture.
