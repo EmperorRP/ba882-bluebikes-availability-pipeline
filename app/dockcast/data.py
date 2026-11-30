@@ -56,17 +56,20 @@ def table_name() -> str:
     return os.environ.get("DOCKCAST_BQ_TABLE", DEFAULT_TABLE)
 
 
-def query_latest(table: str | None = None, project: str | None = None) -> list[dict[str, Any]]:
+def query_latest(
+    table: str | None = None, project: str | None = None, credentials: Any = None
+) -> list[dict[str, Any]]:
     """Return the latest forecast row per station and horizon from BigQuery.
 
-    Uses Application Default Credentials. Readers need roles/bigquery.dataViewer on
+    Uses ``credentials`` when given (a hosted app's service account), otherwise
+    Application Default Credentials. Readers need roles/bigquery.dataViewer on
     ml_models and roles/bigquery.jobUser on the project (see the serving contract).
     """
     from google.cloud import bigquery  # imported here so sample mode and tests need no GCP client
 
     table = table or table_name()
     project = project or os.environ.get("GCP_PROJECT_ID") or table.split(".")[0]
-    client = bigquery.Client(project=project)
+    client = bigquery.Client(project=project, credentials=credentials)
     config = bigquery.QueryJobConfig(maximum_bytes_billed=MAX_BYTES_BILLED)
     result = client.query(LATEST_SQL.format(table=table), job_config=config).result()
     return [dict(row.items()) for row in result]
@@ -267,9 +270,11 @@ def build_payload(
     }
 
 
-def load_bigquery_payload(table: str | None = None, project: str | None = None) -> dict[str, Any]:
+def load_bigquery_payload(
+    table: str | None = None, project: str | None = None, credentials: Any = None
+) -> dict[str, Any]:
     table = table or table_name()
-    return build_payload(query_latest(table, project), locate_city=city_lookup(), table=table)
+    return build_payload(query_latest(table, project, credentials), locate_city=city_lookup(), table=table)
 
 
 def load_sample_payload(path: Path = SAMPLE_PATH) -> dict[str, Any]:

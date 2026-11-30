@@ -103,8 +103,8 @@ def test_query_latest_reads_only_the_latest_forecasts(monkeypatch):
             return [{"horizon_minutes": 60, "station_id": "a"}]
 
     class FakeClient:
-        def __init__(self, project=None):
-            calls["project"] = project
+        def __init__(self, project=None, credentials=None):
+            calls["project"], calls["credentials"] = project, credentials
 
         def query(self, sql, job_config=None):
             calls["sql"], calls["config"] = sql, job_config
@@ -115,6 +115,7 @@ def test_query_latest_reads_only_the_latest_forecasts(monkeypatch):
     rows = data.query_latest("proj.ml_models.station_forecasts")
     assert rows == [{"horizon_minutes": 60, "station_id": "a"}]
     assert calls["project"] == "proj"
+    assert calls["credentials"] is None  # Application Default Credentials unless a service account is passed
     assert "from `proj.ml_models.station_forecasts`" in calls["sql"]
     assert "where is_latest_forecast" in calls["sql"]
     assert calls["config"].maximum_bytes_billed == data.MAX_BYTES_BILLED

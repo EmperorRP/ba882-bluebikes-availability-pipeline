@@ -6,6 +6,9 @@ DOCKCAST_SOURCE picks the data:
     auto      BigQuery; if it cannot be read, the offline copy with a warning (default)
     bigquery  BigQuery only; stop with an error if it cannot be read
     sample    the offline copy in app/sample_data/ (no Google Cloud access needed)
+
+BigQuery credentials: a [gcp_service_account] section in Streamlit secrets when hosted
+(Streamlit Community Cloud), otherwise Application Default Credentials (gcloud login).
 """
 
 from __future__ import annotations
@@ -30,9 +33,21 @@ MAP_CREDIT = "map: City of Boston, Cambridge GIS, US Census"
 st.set_page_config(page_title="Dockcast", page_icon="🚲", layout="wide", initial_sidebar_state="collapsed")
 
 
+@st.cache_resource(show_spinner=False)
+def secret_credentials() -> Any:
+    """Service-account credentials from Streamlit secrets, or None to use ADC."""
+    try:
+        info = dict(st.secrets["gcp_service_account"])
+    except Exception:  # no secrets file or no such section
+        return None
+    from google.oauth2 import service_account
+
+    return service_account.Credentials.from_service_account_info(info)
+
+
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def bigquery_payload(table: str) -> dict[str, Any]:
-    payload = data.load_bigquery_payload(table)
+    payload = data.load_bigquery_payload(table, credentials=secret_credentials())
     if not payload["rows"]:
         raise ValueError(f"no rows with is_latest_forecast in {table}")
     return payload

@@ -14,8 +14,10 @@ APP = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 def fresh_cache(monkeypatch):
     monkeypatch.delenv("DOCKCAST_STALE_HOURS", raising=False)
     st.cache_data.clear()
+    st.cache_resource.clear()
     yield
     st.cache_data.clear()
+    st.cache_resource.clear()
 
 
 def run(monkeypatch, source):
@@ -92,3 +94,24 @@ def test_stale_forecasts_get_a_warning(monkeypatch):
     at = run(monkeypatch, "auto")
     assert "were published" in at.warning[0].value
     assert hud_page(at)
+
+
+def test_hosted_secrets_become_the_bigquery_credentials(monkeypatch):
+    from google.oauth2 import service_account
+
+    seen = {}
+
+    def fake_query(table=None, project=None, credentials=None):
+        seen["credentials"] = credentials
+        return []
+
+    monkeypatch.setattr(data, "query_latest", fake_query)
+    monkeypatch.setattr(service_account.Credentials, "from_service_account_info", lambda info: ("sa", info["client_email"]))
+    monkeypatch.setenv("DOCKCAST_SOURCE", "auto")
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.secrets["gcp_service_account"] = {"type": "service_account", "client_email": "dockcast-reader@example.iam.gserviceaccount.com"}
+    at.run()
+    assert not at.exception
+    assert seen["credentials"] == ("sa", "dockcast-reader@example.iam.gserviceaccount.com")
+    # An empty result is reported, and the offline copy is shown instead.
+    assert "no rows with is_latest_forecast" in at.warning[0].value

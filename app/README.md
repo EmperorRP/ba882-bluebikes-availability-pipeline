@@ -22,7 +22,7 @@ Without Google Cloud access, use the offline copy:
 DOCKCAST_SOURCE=sample streamlit run streamlit_app.py
 ```
 
-The app is not deployed anywhere. It runs on the presenter's machine only, in line with the [operating policy](../docs/pipeline/operating-policy.md) (no new paid infrastructure).
+Locally it uses your own Google Cloud sign-in. A hosted copy can run on Streamlit Community Cloud for free (see [Deploy](#deploy-streamlit-community-cloud)); nothing runs on new paid infrastructure, in line with the [operating policy](../docs/pipeline/operating-policy.md).
 
 ## Data
 
@@ -52,6 +52,33 @@ Cost: an uncached run reads on the order of 170 MB (the selected columns over ab
 
 `sample_data/latest_forecasts.json` is a copy of the same latest forecasts for offline use. Refresh it from BigQuery with `python -m dockcast.data` (run in `app/`).
 
+## Deploy (Streamlit Community Cloud)
+
+Hosting is free, so this adds no paid infrastructure; BigQuery reads are billed to the team project exactly as local runs are. Community Cloud needs admin rights on the repository, so deploy from a fork you own (for example `xiding-code/ba882-bluebikes-availability-pipeline`). It reads only the root `.streamlit/config.toml`, which is why the repository root has a copy of `app/.streamlit/config.toml`.
+
+1. A read-only service account. Someone with IAM rights on the project runs this once:
+
+   ```bash
+   P=ba882-bluebikes-pipeline
+   SA=dockcast-reader@$P.iam.gserviceaccount.com
+   gcloud iam service-accounts create dockcast-reader --project $P --display-name "Dockcast read-only"
+   gcloud projects add-iam-policy-binding $P --member serviceAccount:$SA --role roles/bigquery.jobUser
+   bq add-iam-policy-binding -d --member serviceAccount:$SA --role roles/bigquery.dataViewer $P:ml_models
+   gcloud iam service-accounts keys create service-account-dockcast.json --iam-account $SA
+   ```
+
+2. Turn the key into the secrets block (on a Mac this copies it to the clipboard):
+
+   ```bash
+   python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("[gcp_service_account]"); [print(f"{k} = {json.dumps(v)}") for k,v in d.items()]' service-account-dockcast.json | pbcopy
+   ```
+
+3. On https://share.streamlit.io, create an app from your fork: the branch, main file `app/streamlit_app.py`, and under Advanced settings Python 3.12 or 3.13 and the secrets you copied. Deploy.
+
+4. Delete `service-account-dockcast.json` once the secrets are saved. The key never goes into the repository (`.gitignore` covers `service-account*.json`).
+
+The app reads `[gcp_service_account]` from Streamlit secrets when present and falls back to Application Default Credentials otherwise.
+
 ## Settings
 
 | Variable | Default | Meaning |
@@ -70,13 +97,14 @@ Cost: an uncached run reads on the order of 170 MB (the selected columns over ab
 ## Layout
 
 ```
+.streamlit/config.toml      theme for Streamlit Community Cloud (same as app/.streamlit/)
 app/
   streamlit_app.py          page, data source, states
   dockcast/data.py          BigQuery query, pivot to the HUD payload, offline copy
   dockcast/hud.py           one self-contained HTML page (no network requests)
   dockcast/static/          tactical.js (HUD), tactical.css, base map, fonts, vendored Preact + htm
   sample_data/              offline copy of the latest forecasts
-  tests/                    pytest: pivot, HTML escaping, app states
+  tests/                    pytest: pivot, HTML escaping, app states, hosted credentials
 ```
 
 ## Tests
