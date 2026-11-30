@@ -1,0 +1,2 @@
+streamlit>=1.45,<2
+google-cloud-bigquery>=3.25,<4
