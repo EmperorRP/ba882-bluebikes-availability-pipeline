@@ -33,9 +33,11 @@ MAP_CREDIT = "map: City of Boston, Cambridge GIS, US Census"
 st.set_page_config(page_title="Dockcast", page_icon="🚲", layout="wide", initial_sidebar_state="collapsed")
 
 
-@st.cache_resource(show_spinner=False)
 def secret_credentials() -> Any:
-    """Service-account credentials from Streamlit secrets, or None to use ADC."""
+    """Service-account credentials from Streamlit secrets, or None to use ADC.
+
+    Not cached, so secrets added to a running app take effect on the next rerun.
+    """
     try:
         info = dict(st.secrets["gcp_service_account"])
     except Exception:  # no secrets file or no such section
@@ -47,7 +49,13 @@ def secret_credentials() -> Any:
 
 @st.cache_data(ttl=CACHE_SECONDS, show_spinner=False)
 def bigquery_payload(table: str) -> dict[str, Any]:
-    payload = data.load_bigquery_payload(table, credentials=secret_credentials())
+    credentials = secret_credentials()
+    if credentials is None and not data.adc_available():
+        raise RuntimeError(
+            "no BigQuery credentials: add [gcp_service_account] to the app's secrets, "
+            "or sign in with gcloud auth application-default login"
+        )
+    payload = data.load_bigquery_payload(table, credentials=credentials)
     if not payload["rows"]:
         raise ValueError(f"no rows with is_latest_forecast in {table}")
     return payload

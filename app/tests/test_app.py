@@ -13,6 +13,7 @@ APP = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 @pytest.fixture(autouse=True)
 def fresh_cache(monkeypatch):
     monkeypatch.delenv("DOCKCAST_STALE_HOURS", raising=False)
+    monkeypatch.setattr(data, "adc_available", lambda: True)  # tests fake the BigQuery client
     st.cache_data.clear()
     st.cache_resource.clear()
     yield
@@ -115,3 +116,11 @@ def test_hosted_secrets_become_the_bigquery_credentials(monkeypatch):
     assert seen["credentials"] == ("sa", "dockcast-reader@example.iam.gserviceaccount.com")
     # An empty result is reported, and the offline copy is shown instead.
     assert "no rows with is_latest_forecast" in at.warning[0].value
+
+
+def test_missing_credentials_fail_fast_without_calling_bigquery(monkeypatch):
+    monkeypatch.setattr(data, "adc_available", lambda: False)
+    monkeypatch.setattr(data, "query_latest", fail)
+    at = run(monkeypatch, "auto")
+    assert "no BigQuery credentials" in at.warning[0].value
+    assert "Tremont St at Hamilton Pl" in hud_page(at)

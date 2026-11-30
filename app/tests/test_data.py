@@ -119,3 +119,14 @@ def test_query_latest_reads_only_the_latest_forecasts(monkeypatch):
     assert "from `proj.ml_models.station_forecasts`" in calls["sql"]
     assert "where is_latest_forecast" in calls["sql"]
     assert calls["config"].maximum_bytes_billed == data.MAX_BYTES_BILLED
+
+
+def test_adc_available_checks_files_not_the_metadata_server(monkeypatch, tmp_path):
+    monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+    monkeypatch.setenv("CLOUDSDK_CONFIG", str(tmp_path))
+    assert data.adc_available() is False
+    (tmp_path / "application_default_credentials.json").write_text("{}")
+    assert data.adc_available() is True
+    monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "/some/key.json")
+    monkeypatch.setenv("CLOUDSDK_CONFIG", str(tmp_path / "missing"))
+    assert data.adc_available() is True

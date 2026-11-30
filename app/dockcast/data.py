@@ -51,6 +51,22 @@ where is_latest_forecast
 """
 
 
+def adc_available() -> bool:
+    """True when Application Default Credentials exist without asking a metadata server.
+
+    google.auth.default() falls back to the Compute Engine metadata server, which on
+    hosts outside Google Cloud (such as Streamlit Community Cloud) takes minutes to
+    time out. Checking the key file and the gcloud login file first fails fast instead.
+    """
+    if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
+        return True
+    config = os.environ.get("CLOUDSDK_CONFIG")
+    if not config:
+        base = os.environ.get("APPDATA") if os.name == "nt" else os.path.join(os.path.expanduser("~"), ".config")
+        config = os.path.join(base or "", "gcloud")
+    return os.path.isfile(os.path.join(config, "application_default_credentials.json"))
+
+
 def table_name() -> str:
     """The forecast view to read; override with DOCKCAST_BQ_TABLE."""
     return os.environ.get("DOCKCAST_BQ_TABLE", DEFAULT_TABLE)
